@@ -251,4 +251,29 @@ class DetectorTest {
         }
         assertEquals(2, fixes)
     }
+
+    private fun motionSet(level: Int, act: Int = 2, user: String = " root") =
+        "12-17 13:02:14.017 I/VIDEOFUNC($user:  683): TclPqManager [setMemcConfig,1585] type is [0],value is [$level], act is [$act], ret is [1]"
+
+    /** The TV's menu only sets the level. With the main switch stuck on off, the menu jumps back to Off (C7K, 2026-12-17). */
+    @Test
+    fun pickingAMotionLevelInTheMenuIsNoticedOnce() {
+        for (level in 0..6) for (act in 0..2) for (user in listOf(" root", " 1000", "shell", "u0_a12")) {
+            val d = Detector()
+            d.onLine(motionSet(level, act, user))
+            val picked = level > 0 && act == 2 && user in listOf(" root", " 1000")
+            assertEquals("level=$level act=$act user=$user", picked, d.consumeMotionPicked())
+            assertFalse(d.consumeMotionPicked())
+        }
+    }
+
+    @Test
+    fun motionPickedThenOffLeavesItOff() {
+        val d = Detector()
+        d.onLine(motionSet(1)); d.onLine(motionSet(0))
+        assertFalse(d.consumeMotionPicked())
+    }
+
+    @Test
+    fun theLogFilterLetsTheMotionLineThrough() = assertTrue(Regex(Detector.LOG_FILTER).containsMatchIn(motionSet(1)))
 }

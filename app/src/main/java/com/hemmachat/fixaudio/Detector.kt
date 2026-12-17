@@ -49,6 +49,10 @@ class Detector(
     /** Returns true once after a bitstream format change resolved without needing an audio fix (MEMC toggle needed). */
     fun consumeSyncFix(): Boolean { val v = _syncFixNeeded; _syncFixNeeded = false; return v }
 
+    /** True once after someone picked a Motion level above Off in the TV's menu. */
+    fun consumeMotionPicked(): Boolean { val v = motionPicked; motionPicked = false; return v }
+    private var motionPicked = false
+
     /** Feed one line of `logcat -v time,uid`. Returns true when the audio needs fixing now. */
     fun onLine(line: String): Boolean {
         val now = timeOf(line) ?: return false
@@ -77,6 +81,7 @@ class Detector(
             // the TV's input screen opens just before the sound moves to HDMI; panels and Home leave the film app's timing alone
             if (app == TV_SCREEN) openApp = null else if (app !in NOT_FILM_APPS) openApp = app
         }
+        MOTION_SET.find(line)?.let { motionPicked = it.groupValues[1] != "0" }
         RELEASE_SESSION.find(line)?.let {
             if (onHdmiInput) { onHdmiInput = false; hdmiInputChanged = true }
         }
@@ -125,6 +130,9 @@ class Detector(
             "com.android.vending", "com.google.android.play.games", "com.lonelycatgames.Xplore", "com.spocky.projengmenu",
         )
 
+        // act 2 = apply and save, as the TV's menu does
+        private val MOTION_SET = Regex("""\[setMemcConfig,\d+] type is \[\d+],value is \[(\d)], act is \[2]""")
+
         private val WRITER = Regex("""^\S+ \S+ \w/[^(]*\(\s*([\w-]+):\s*\d+\)""")
         private val APP_USER = Regex("""u\d+_[ai]\d+|shell""")
 
@@ -137,7 +145,7 @@ class Detector(
         }
 
         /** logcat filter matching every line the detector reads. */
-        const val LOG_FILTER = "TxOutputSetSequence|preCheck: Config update|createSessionInternalLocked|releaseSession|currentInputId|onActivityStateChanged"
+        const val LOG_FILTER = "TxOutputSetSequence|preCheck: Config update|createSessionInternalLocked|releaseSession|currentInputId|onActivityStateChanged|\\[setMemcConfig,"
 
         // shortcut: ms of day, so a format change right at midnight is missed; fine for a TV
         fun timeOf(line: String): Long? = TIME.find(line)?.destructured?.let { (h, m, s, ms) ->

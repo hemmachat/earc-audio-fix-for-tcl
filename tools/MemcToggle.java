@@ -5,7 +5,8 @@ import java.lang.reflect.Method;
  * Uses setMotionClarity (not setMemcConfig) because it triggers the full pipeline reset
  * including DDM, which is what the TV's own menu does.
  * Never saves: the TV keeps Motion per input, so leaving halfway must not leave a saved "off" behind.
- * Runs via: CLASSPATH=/data/local/tmp/memc2.dex:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle toggle [delayMs]
+ * "repair" turns the main Motion switch back on, and saves it. The TV's menu only sets the level, so it can't undo a saved "off".
+ * Runs via: CLASSPATH=/data/local/tmp/memc3.dex:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle toggle [delayMs] | repair
  */
 public class MemcToggle {
     public static void main(String[] args) throws Exception {
@@ -17,6 +18,18 @@ public class MemcToggle {
         int mc = (int) pqClass.getMethod("getMotionClarity", int.class).invoke(pq, 0);
         int config = (int) pqClass.getMethod("getMemcConfig", int.class).invoke(pq, 0);
         System.out.println("motionClarity=" + mc + " memcConfig=" + config);
+
+        if (args.length > 0 && args[0].equals("repair")) {
+            if (mc != 0) {
+                System.out.println("main switch is on, nothing to repair");
+                return;
+            }
+            Object apply = ((Object[]) applyType.getMethod("values").invoke(null))[0]; // EN_APPLY_CURRENT
+            Object act = ((Object[]) actType.getMethod("values").invoke(null))[2]; // EN_TCL_ACT_EXEC_SAVE
+            Method setMC = pqClass.getMethod("setMotionClarity", int.class, applyType, int.class, actType);
+            System.out.println("main switch was off, turned on: " + setMC.invoke(pq, 0, apply, 1, act));
+            return;
+        }
 
         if (args.length > 0 && args[0].equals("toggle")) {
             if (mc == 0) {

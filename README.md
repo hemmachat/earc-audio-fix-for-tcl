@@ -46,7 +46,7 @@ The full bug report for TCL, with the TV logs, is in [docs/tcl-bug-report.md](do
 
 - **One click:** open **Fix Audio** and the sound comes back. The app leaves the HDMI input and returns to it about 5 seconds later. It finds your player's input by itself, or asks once if it can't tell.
 - **Automatic (optional):** the app watches for this exact fault and fixes it by itself. When the film starts or you change the audio language, and the TV doesn't set up its eARC output within 2.5 seconds, the app opens the same HDMI input again under its other name (the TV lists each player both as its HDMI port and as an HDMI-CEC device). You see a short blank picture, not the Home screen, and the sound returns in about 1.5 seconds. If your TV lists only one name for the input, the app switches to Home and back instead. If 2 fixes in a row don't bring the sound back, it stops trying for 5 minutes.
-- **Sync fix (version 2.2):** the TV's Motion (MEMC) processing can drift out of sync with the audio at film start. After every audio fix — and when the app is opened — Fix Audio toggles the Motion setting off and back, which resets the TV's video pipeline and brings the picture back in sync. It reads whatever Motion level you have and restores it, so your picture settings don't change. Since version 2.6 it never saves the "off" step, so pressing Home halfway can't change your saved setting.
+- **Sync fix (version 2.2):** the TV's Motion (MEMC) processing can drift out of sync with the audio at film start. After every audio fix — and when the app is opened — Fix Audio toggles the Motion setting off and back, which resets the TV's video pipeline and brings the picture back in sync. It reads whatever Motion level you have and restores it, so your picture settings don't change. Since version 2.6 it never saves the "off" step, so pressing Home halfway can't change your saved setting. Version 2.7 also repairs a Motion setting that an older version left stuck on Off. See [Motion jumps back to Off](#motion-jumps-back-to-off).
 - **Sound timing (optional, version 2.6):** if voices don't match the lips, you can move the sound earlier or later. Your Blu-ray input and each TV app has its own number. See [Voices don't match the lips](#voices-dont-match-the-lips).
 - **No PCM workaround needed:** keep the player on **Bitstream**, so the soundbar gets the real TrueHD / Atmos / DTS soundtrack.
 
@@ -80,10 +80,10 @@ Automatic mode needs to read system logs and press Home. A normal app can't do t
 
 The only commands the app runs over that connection:
 
-- `logcat`, filtered to the log lines above and the ones that show which app or input is playing
+- `logcat`, filtered to the log lines above and the ones that show which app or input is playing, or that you picked a Motion level
 - `input keyevent KEYCODE_HOME` (only if the input has no second name)
 - `am start`, to open the HDMI input (by its other name, or the same name after Home)
-- `app_process`, to toggle the TV's Motion (MEMC) setting off and back (sync fix), switch the TV's digital audio output mode, and set the sound timing
+- `app_process`, to toggle the TV's Motion (MEMC) setting off and back (sync fix), repair a Motion setting stuck on Off, switch the TV's digital audio output mode, and set the sound timing
 - `settings get system`, to read the sound timing the TV has stored
 - `appops set com.hemmachat.fixaudio AUTO_START allow`
 - `cmd deviceidle whitelist +com.hemmachat.fixaudio`
@@ -236,6 +236,17 @@ The bug is in how the TV sets up its eARC output, so the soundbar brand shouldn'
 
 ### Can I avoid the problem without an app?
 Yes. Connect the player to the soundbar's or receiver's HDMI input, so the sound doesn't go through the TV at all. The catch: the soundbar must pass through 4K HDR / Dolby Vision video, and you may need to adjust lip-sync, because the TV now delays only the picture.
+
+### Motion jumps back to Off
+If you pick a Motion level in the TV's picture menu and it goes straight back to **Off**, the cause is probably a Fix Audio version from 2.3 to 2.5. The TV has a hidden main switch for Motion, and those versions could leave it off. The TV's menu can't turn it back on.
+
+To repair it, install version 2.7 or later and turn on automatic mode (step 4). Then:
+
+1. Open the input or app where Motion is stuck.
+2. Pick your Motion level in the picture menu. It may jump back to Off one last time.
+3. Close the menu and open it again. It should show the level you picked.
+
+The TV keeps a separate Motion setting for each input and picture mode, such as Movie or Dolby Vision, so you may need to do this once for each. If you choose **Off** yourself, Fix Audio leaves it off.
 
 ### Does it fix silent Netflix or other TV apps?
 No. The silence fix only handles sources plugged into the TV's HDMI inputs. If an app has sound but it doesn't match the lips, use [Sound timing](#voices-dont-match-the-lips).

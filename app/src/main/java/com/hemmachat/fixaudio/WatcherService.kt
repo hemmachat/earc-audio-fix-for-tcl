@@ -84,6 +84,7 @@ class WatcherService : Service() {
                             input?.let { MainActivity.saveInput(this, it) }
                             if (needsFix) fix()
                             else if (synchronized(detector) { detector.consumeSyncFix() }) syncOnly()
+                            if (synchronized(detector) { detector.consumeMotionPicked() }) repairMotion(this)
                             val spdifSwitch = synchronized(detector) {
                                 if (detector.consumeHdmiInputChanged()) detector.onHdmiInput else null
                             }
@@ -190,8 +191,9 @@ class WatcherService : Service() {
         const val TAG = "FixAudio"
         const val ALLOWED_FILE = "adb-allowed"
         // new name whenever the tool changes: ensureDex only copies a file the TV doesn't have yet
-        private const val MEMC_DEX = "memc2.dex"
-        const val MEMC_TOGGLE_CMD = "CLASSPATH=/data/local/tmp/$MEMC_DEX:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle toggle"
+        private const val MEMC_DEX = "memc3.dex"
+        private const val MEMC_CMD = "CLASSPATH=/data/local/tmp/$MEMC_DEX:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle"
+        const val MEMC_TOGGLE_CMD = "$MEMC_CMD toggle"
         const val SPDIF_MODE_CMD = "CLASSPATH=/data/local/tmp/spdifmode.dex:/apex/com.tcl.tcore/javalib/tcl-framework.jar app_process / SpdifModeToggle"
         const val SPDIF_DELAY_CMD = "CLASSPATH=/data/local/tmp/spdifdelay.dex:/apex/com.tcl.tcore/javalib/tcl-framework.jar app_process / SpdifDelay"
         const val TIMING_SETTING = "tcl_sys_audio_spdif_delay_" // + sound input; the TV keeps one value each
@@ -265,6 +267,20 @@ class WatcherService : Service() {
                     Log.i(TAG, "sync fix done")
                 } catch (e: Exception) {
                     Log.w(TAG, "sync fix failed: $e")
+                }
+            }
+        }
+
+        /** Versions before 2.6 could leave the TV's hidden main Motion switch off, and the TV's menu can't turn it back on. */
+        fun repairMotion(c: android.content.Context) {
+            thread(name = "repair-motion") {
+                try {
+                    Dadb.create("127.0.0.1", 5555, keyPairFor(c), 2000, 15_000).use {
+                        ensureDex(c, it, MEMC_DEX)
+                        Log.i(TAG, "Motion picked in the menu: ${it.shell("$MEMC_CMD repair").output.trim()}")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Motion repair failed: $e")
                 }
             }
         }
