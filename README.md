@@ -4,7 +4,7 @@
 
 > **Before you install:** Fix Audio is an unofficial app. It isn't made or endorsed by TCL or Google. It needs Developer options, and automatic mode needs USB debugging, which lowers your TV's security. It comes with no warranty, and you use it at your own risk. Read the [Disclaimer](#disclaimer) and [Security](#security) sections first. It isn't on Google Play, and the FAQ [explains why](#why-isnt-it-on-the-google-play-store).
 
-**[Download the APK](../../releases/latest)** · Tested on TCL C7K (Google TV) · Last updated: 29 October 2026
+**[Download the APK](../../releases/latest)** · Tested on TCL C7K (Google TV) · Last updated: 17 December 2026
 
 ## Is this your problem?
 
@@ -44,17 +44,17 @@ The full bug report for TCL, with the TV logs, is in [docs/tcl-bug-report.md](do
 
 ## What Fix Audio does
 
-- **One click:** open **Fix Audio** and the sound comes back. The app leaves the HDMI input and returns to it about 5 seconds later (3 seconds in version 2.5). It finds your player's input by itself, or asks once if it can't tell.
+- **One click:** open **Fix Audio** and the sound comes back. The app leaves the HDMI input and returns to it about 5 seconds later. It finds your player's input by itself, or asks once if it can't tell.
 - **Automatic (optional):** the app watches for this exact fault and fixes it by itself. When the film starts or you change the audio language, and the TV doesn't set up its eARC output within 2.5 seconds, the app opens the same HDMI input again under its other name (the TV lists each player both as its HDMI port and as an HDMI-CEC device). You see a short blank picture, not the Home screen, and the sound returns in about 1.5 seconds. If your TV lists only one name for the input, the app switches to Home and back instead. If 2 fixes in a row don't bring the sound back, it stops trying for 5 minutes.
-- **Sync fix (version 2.2):** the TV's Motion (MEMC) processing can drift out of sync with the audio at film start. After every audio fix — and when the app is opened — Fix Audio toggles the Motion setting off and back, which resets the TV's video pipeline and brings the picture back in sync. It reads whatever Motion level you have and restores it, so your picture settings don't change.
-- **Sound timing (optional, coming after version 2.5):** if voices don't match the lips, you can move the sound earlier or later. Your Blu-ray input and each TV app has its own number. See [Voices don't match the lips](#voices-dont-match-the-lips).
+- **Sync fix (version 2.2):** the TV's Motion (MEMC) processing can drift out of sync with the audio at film start. After every audio fix — and when the app is opened — Fix Audio toggles the Motion setting off and back, which resets the TV's video pipeline and brings the picture back in sync. It reads whatever Motion level you have and restores it, so your picture settings don't change. Since version 2.6 it never saves the "off" step, so pressing Home halfway can't change your saved setting.
+- **Sound timing (optional, version 2.6):** if voices don't match the lips, you can move the sound earlier or later. Your Blu-ray input and each TV app has its own number. See [Voices don't match the lips](#voices-dont-match-the-lips).
 - **No PCM workaround needed:** keep the player on **Bitstream**, so the soundbar gets the real TrueHD / Atmos / DTS soundtrack.
 
 ## Will it work on my TV?
 
 | | |
 |---|---|
-| **Tested and working** | TCL C7K, Google TV (Android 14), firmware V8-T653T01-LF1V665 |
+| **Tested and working** | TCL C7K, Google TV (Android 14), firmware V8-T653T01-LF1V665 and V8-T653T01-LF1V670 |
 | **Player tested** | Panasonic DP-UB450, Dolby/DTS output set to Bitstream |
 | **Soundbar tested** | Samsung HW-Q930D on the TV's eARC port |
 | **Not tested** | Other TCL Google TVs, such as the C8K, C855, QM7 and QM8 |
@@ -66,6 +66,7 @@ What was checked on the C7K:
 - **Changing the audio language:** each switch between a TrueHD and a DTS track brought on the bug; the app fixed all 4 switches in 2 minutes, each within about 3 seconds.
 - **Faster fix without the Home screen (version 2.1):** with a TrueHD Atmos film, and again after changing the audio track, the app reopened the input under its other name. Each time the sound came back about 1.5 seconds after the fix started, with only a short blank picture. (The times above were measured with version 2.0, which went through the Home screen.)
 - **Sync fix (version 2.2):** after the audio fix, the app toggled Motion off and back. The TV's driver logs confirmed the MEMC pipeline was reset, and the picture stayed in sync for the rest of the film.
+- **Sound timing (version 2.6, firmware V670):** the app set different numbers for the Blu-ray input, Prime Video and YouTube as each one opened. With -50 for the Blu-ray player and -100 for Prime Video, the voices matched the lips on this TV and soundbar.
 - **Day to day:** the app survives standby and starts again by itself after a reboot or an update.
 - **First-time install:** from a USB stick with X-plore; the app found the player's input by itself.
 
@@ -93,7 +94,7 @@ The last two exist because TCL TVs block apps from starting themselves after a r
 
 Fix Audio is an independent project. It isn't made, endorsed or supported by TCL, Google, Dolby, DTS, Samsung, Panasonic or any other company named here. Their names are used only to describe which devices and audio formats the app works with. TCL, Google TV, Android TV, Dolby, Dolby Atmos, Dolby TrueHD, DTS and the other product names are trademarks of their owners.
 
-The description of the TV's behaviour comes from testing one TCL C7K (firmware V8-T653T01-LF1V665) and reading its logs. Other models and firmware versions may behave differently.
+The description of the TV's behaviour comes from testing one TCL C7K (firmware V8-T653T01-LF1V665 and V8-T653T01-LF1V670) and reading its logs. Other models and firmware versions may behave differently.
 
 Use at your own risk. Turning on Developer options and USB debugging changes your TV's settings and security (see [Security](#security)). The app comes with no warranty, and a TV update may change or fix the behaviour it works around.
 
@@ -195,9 +196,7 @@ You'll see **two different pop-ups called "Allow USB debugging?"**. That's expec
 
 ### Voices don't match the lips
 
-**Not in the version 2.5 download.** Sound timing will be in the next release.
-
-It needs automatic mode (step 4). Nothing changes until you set a number.
+Sound timing needs version 2.6 or later and automatic mode (step 4). Nothing changes until you set a number.
 
 1. Play your film and watch someone talking up close. Decide whether the voice comes before or after the lips.
 2. Press **Home** and open **Fix Audio**.
@@ -291,6 +290,8 @@ The release APK is signed with this certificate (SHA-256):
 Check it with `apksigner verify --print-certs fix-audio.apk`. Each release also lists the APK's SHA-256. The build checks the checksums of Gradle and every dependency (`gradle/verification-metadata.xml`).
 
 ## Uninstall
+
+**If you used Sound timing, set your numbers back to 0 first.** The TV keeps the last number even after Fix Audio is gone. After setting them to 0, open your Blu-ray input and one TV app, so the TV stores the 0 for both. Then uninstall:
 
 TV **Settings → Apps → Fix Audio → Uninstall**, or `adb uninstall com.hemmachat.fixaudio`.
 

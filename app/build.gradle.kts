@@ -14,8 +14,8 @@ android {
         minSdk = 28
         // 33 not 34: avoids Android 14's foreground-service type rules for a sideloaded app
         targetSdk = 33
-        versionCode = 9
-        versionName = "2.5"
+        versionCode = 10
+        versionName = "2.6"
     }
 
     // release key stays local (gitignored); without it only debug builds work
