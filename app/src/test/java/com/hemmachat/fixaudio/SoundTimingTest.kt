@@ -56,6 +56,18 @@ class SoundTimingTest {
         assertEquals(listOf(null, -100, -100), timingsAfter(primeOnly, input(21), prime, fixAudio))
     }
 
+    /** Apps that play no films stay off the Sound timing list, and opening one changes nothing. */
+    @Test
+    fun appsWithoutFilmsDoNotCount() {
+        for (pkg in listOf("com.tcl.suspension", "com.tcl.guard", "com.tcl.gallery", "com.tcl.exhibit", "com.tcl.ocean.instructions",
+            "com.tcl.t_solo", "com.android.vending", "com.google.android.play.games", "com.lonelycatgames.Xplore", "com.spocky.projengmenu")) {
+            assertTrue(pkg, pkg in Detector.NOT_FILM_APPS)
+            assertEquals(pkg, listOf(null, -100, -100), timingsAfter(primeOnly, input(21), prime, app("$pkg/.MainActivity")))
+        }
+        for (pkg in listOf("com.tcl.ui_mediaCenter", "com.tcl.browser", "com.tcl.waterfall.overseas", "com.netflix.ninja"))
+            assertTrue("$pkg plays video", pkg !in Detector.NOT_FILM_APPS)
+    }
+
     /** Disc and app with the same number are still two values in the TV: both must be set. */
     @Test
     fun sameNumberOnAnotherInputIsANewSource() {

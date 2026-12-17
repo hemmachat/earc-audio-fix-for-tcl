@@ -117,7 +117,13 @@ class Detector(
         private val AUDIO_INPUT = Regex("""input_spdif_delay (?:eventType=3,|STATE_ON) currentInputId ?= ?(\d+)""")
         private val OPEN_APP = Regex("""wm_set_resumed_activity.*: \[\d+,([\w.]+)/""")
         const val TV_SCREEN = "com.tcl.tv"
-        val NOT_FILM_APPS = setOf("com.android.tv.settings", "com.google.android.apps.tv.launcherx", "com.hemmachat.fixaudio")
+        val NOT_FILM_APPS = setOf(
+            "com.android.tv.settings", "com.google.android.apps.tv.launcherx", "com.hemmachat.fixaudio",
+            // Quick Panel, Safety Guard, Gallery, T-Exhibition, User Guide, T-Solo
+            "com.tcl.suspension", "com.tcl.guard", "com.tcl.gallery", "com.tcl.exhibit", "com.tcl.ocean.instructions", "com.tcl.t_solo",
+            // Play Store, Play Games, X-plore, Projectivy Launcher
+            "com.android.vending", "com.google.android.play.games", "com.lonelycatgames.Xplore", "com.spocky.projengmenu",
+        )
 
         private val WRITER = Regex("""^\S+ \S+ \w/[^(]*\(\s*([\w-]+):\s*\d+\)""")
         private val APP_USER = Regex("""u\d+_[ai]\d+|shell""")
