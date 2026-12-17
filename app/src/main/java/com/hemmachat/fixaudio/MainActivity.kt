@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.KeyEvent
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,15 +21,21 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         startForegroundService(Intent(this, WatcherService::class.java))
+        if (WatcherService.automaticMode && SoundTiming.opensFirst(WatcherService.lastSource)) return openTimings()
         val input = savedInput(this) ?: onlyCecPort(this)?.let { saveInput(this, it); savedInput(this) }
         if (input == null) showInputPicker() else fixAudio(input)
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var fixing = false
+
     private fun fixAudio(input: String) {
-        val label = message("Fixing the sound…\n\nThe picture will come back in a few seconds.")
+        val label = message("Fixing the sound…\n\nThe picture will come back in a few seconds.\n\nVoice out of step with the lips? Press OK now.")
         setContentView(label)
-        // the TV needs a moment to close the HDMI input before it is reopened (3 s worked over adb)
-        Handler(Looper.getMainLooper()).postDelayed({
+        fixing = true
+        // the TV needs 3 s to close the HDMI input before it is reopened; 5 leaves time to read and press OK
+        handler.postDelayed({
+            fixing = false
             if (WatcherService.waitingForAllow && !File(filesDir, WatcherService.ALLOWED_FILE).exists()) {
                 // switching input would close the prompt, so stay here this once
                 val key = WatcherService.keyFingerprint(this)?.let { "1. Check the key on the TV matches this one:\n$it\n   If it doesn't match, select Cancel.\n" } ?: ""
@@ -44,7 +51,22 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(input)))
             WatcherService.fixSync(this@MainActivity, 2000) // after input switch + PQ settle
             finish()
-        }, 3000)
+        }, 5000)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // repeatCount: holding OK to open Fix Audio must not count as pressing it here
+        if (!fixing || event.keyCode !in OK_AND_ARROWS || event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0)
+            return super.dispatchKeyEvent(event)
+        fixing = false
+        handler.removeCallbacksAndMessages(null)
+        openTimings()
+        return true
+    }
+
+    private fun openTimings() {
+        startActivity(Intent(this, TimingActivity::class.java))
+        finish()
     }
 
     private fun showInputPicker() {
@@ -75,6 +97,12 @@ class MainActivity : Activity() {
     companion object {
         private fun prefs(c: Context) = c.getSharedPreferences("fixaudio", Context.MODE_PRIVATE)
         private val INPUT_ID = Regex(Detector.INPUT_ID)
+        private val OK_AND_ARROWS = KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER // up, down, left, right, OK
+
+        private const val TIMING = "timing:"
+        fun savedTimings(c: Context): Map<String, Int> = prefs(c).all.entries
+            .mapNotNull { (k, v) -> if (k.startsWith(TIMING) && v is Int) k.removePrefix(TIMING) to v else null }.toMap()
+        fun saveTiming(c: Context, key: String, ms: Int) = prefs(c).edit().putInt(TIMING + key, ms).apply()
 
         fun hdmiInputs(c: Context): List<TvInputInfo> = c.getSystemService(TvInputManager::class.java).tvInputList
             .filter { it.type == TvInputInfo.TYPE_HDMI && it.isPassthroughInput && it.parentId == null }

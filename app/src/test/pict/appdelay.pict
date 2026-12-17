@@ -1,0 +1,13 @@
+# The sound timing to set for what is playing; one source's value must never land on another
+# App that opens
+App:      Prime, Netflix, YouTube, LiveTv
+# Panel or screen opened on top afterwards: not a film app, so it must change nothing
+Overlay:  None, Settings, QuickPanel
+# Sound input the TV confirms (21 = apps, 16 = UB450); Switching = eventType 1, not finished yet
+Input:    Apps, Hdmi, Switching, NeverSeen
+# The TV logs the app about 1.3 s before the input; the other order is app to app
+Order:    AppFirst, InputFirst
+# Who wrote the app line: only system lines are trusted
+Writer:   System, App
+# Timings the person has saved on the Sound timing screen
+Saved:    Nothing, PrimeOnly, HdmiOnly, PrimeAndHdmi

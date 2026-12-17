@@ -7,6 +7,14 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- lists the TV's apps on the Sound timing screen -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:label="Fix Audio"
         android:allowBackup="false"
@@ -20,6 +28,8 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".TimingActivity" android:exported="false" android:label="Sound timing" />
 
         <service android:name=".WatcherService" android:exported="false" />
 

@@ -44,9 +44,10 @@ The full bug report for TCL, with the TV logs, is in [docs/tcl-bug-report.md](do
 
 ## What Fix Audio does
 
-- **One click:** open **Fix Audio** and the sound comes back. The app leaves the HDMI input and returns to it 3 seconds later. It finds your player's input by itself, or asks once if it can't tell.
+- **One click:** open **Fix Audio** and the sound comes back. The app leaves the HDMI input and returns to it about 5 seconds later (3 seconds in version 2.5). It finds your player's input by itself, or asks once if it can't tell.
 - **Automatic (optional):** the app watches for this exact fault and fixes it by itself. When the film starts or you change the audio language, and the TV doesn't set up its eARC output within 2.5 seconds, the app opens the same HDMI input again under its other name (the TV lists each player both as its HDMI port and as an HDMI-CEC device). You see a short blank picture, not the Home screen, and the sound returns in about 1.5 seconds. If your TV lists only one name for the input, the app switches to Home and back instead. If 2 fixes in a row don't bring the sound back, it stops trying for 5 minutes.
 - **Sync fix (version 2.2):** the TV's Motion (MEMC) processing can drift out of sync with the audio at film start. After every audio fix — and when the app is opened — Fix Audio toggles the Motion setting off and back, which resets the TV's video pipeline and brings the picture back in sync. It reads whatever Motion level you have and restores it, so your picture settings don't change.
+- **Sound timing (optional, coming after version 2.5):** if voices don't match the lips, you can move the sound earlier or later. Your Blu-ray input and each TV app has its own number. See [Voices don't match the lips](#voices-dont-match-the-lips).
 - **No PCM workaround needed:** keep the player on **Bitstream**, so the soundbar gets the real TrueHD / Atmos / DTS soundtrack.
 
 ## Will it work on my TV?
@@ -78,10 +79,11 @@ Automatic mode needs to read system logs and press Home. A normal app can't do t
 
 The only commands the app runs over that connection:
 
-- `logcat`, filtered to the 3 log lines above
+- `logcat`, filtered to the log lines above and the ones that show which app or input is playing
 - `input keyevent KEYCODE_HOME` (only if the input has no second name)
 - `am start`, to open the HDMI input (by its other name, or the same name after Home)
-- `app_process`, to toggle the TV's Motion (MEMC) setting off and back (sync fix)
+- `app_process`, to toggle the TV's Motion (MEMC) setting off and back (sync fix), switch the TV's digital audio output mode, and set the sound timing
+- `settings get system`, to read the sound timing the TV has stored
 - `appops set com.hemmachat.fixaudio AUTO_START allow`
 - `cmd deviceidle whitelist +com.hemmachat.fixaudio`
 
@@ -191,6 +193,28 @@ You'll see **two different pop-ups called "Allow USB debugging?"**. That's expec
    - Select **Allow**.
 4. Press **Back**. From now on, the app fixes silent films by itself within a few seconds.
 
+### Voices don't match the lips
+
+**Not in the version 2.5 download.** Sound timing will be in the next release.
+
+It needs automatic mode (step 4). Nothing changes until you set a number.
+
+1. Play your film and watch someone talking up close. Decide whether the voice comes before or after the lips.
+2. Press **Home** and open **Fix Audio**.
+   - **After a TV app**, such as Prime Video, the Sound timing screen opens straight away.
+   - **After a disc**, Fix Audio shows *"Fixing the sound…"* for 5 seconds. Press **OK** during that time to open Sound timing.
+3. Choose the app or player with **Up** and **Down**. The last one you used is at the top.
+4. Change its number with **Left** and **Right**:
+   - **Voice after the lips:** press **Left**. The sound plays earlier.
+   - **Voice before the lips:** press **Right**. The sound plays later.
+5. Go back to your film and check it. Repeat if you need to.
+
+Each step is 10 milliseconds, from -100 to 300. Fix Audio sets the number again each time you open that app or input. Once one app has a number, apps without one get 0.
+
+**If it gets worse, go the other way.** It's easy to mix up early and late by eye. A phone video at 60 frames per second helps: compare a sharp sound, such as a door or a clap, with the picture.
+
+The right number can differ between TVs, soundbars and apps, so there is no recommended value. Netflix is in the list, but its timing hasn't been tested.
+
 ### Updating
 
 Install the new **fix-audio.apk** the same way. This time the TV asks *"Do you want to update this app?"*: select **Update**. Your settings are kept. **After an update, open Fix Audio once:** Android doesn't let an app start itself until it has been opened after installing. After that, automatic mode starts again by itself after updates and reboots. If it ever stops after standby, opening Fix Audio once starts it again.
@@ -215,7 +239,7 @@ The bug is in how the TV sets up its eARC output, so the soundbar brand shouldn'
 Yes. Connect the player to the soundbar's or receiver's HDMI input, so the sound doesn't go through the TV at all. The catch: the soundbar must pass through 4K HDR / Dolby Vision video, and you may need to adjust lip-sync, because the TV now delays only the picture.
 
 ### Does it fix silent Netflix or other TV apps?
-No. It only handles sources plugged into the TV's HDMI inputs.
+No. The silence fix only handles sources plugged into the TV's HDMI inputs. If an app has sound but it doesn't match the lips, use [Sound timing](#voices-dont-match-the-lips).
 
 ### Does it work with a custom launcher or after debloating the TV?
 It should. To open the HDMI input again, Fix Audio uses TCL's TV app (`com.tcl.tv`), not the Google TV home screen. Keep `com.tcl.tv` and `com.tcl.tvinput` enabled: without them, the TV can't switch inputs. On the C7K, [cleanyourtv](https://github.com/Gathin23/cleanyourtv)'s debloat script leaves both alone. Not tested with a custom launcher yet.

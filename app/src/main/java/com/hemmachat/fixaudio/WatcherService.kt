@@ -43,6 +43,7 @@ class WatcherService : Service() {
                     val needsFix = synchronized(detector) { detector.tick(now) }
                     if (needsFix) fix()
                     else if (synchronized(detector) { detector.consumeSyncFix() }) syncOnly()
+                    updateTiming()
                 } catch (e: Throwable) {
                     Log.e(TAG, "tick failed", e)
                 }
@@ -71,6 +72,10 @@ class WatcherService : Service() {
                 Dadb.create("127.0.0.1", 5555, key).use { dadb ->
                     connection = dadb
                     Log.i(TAG, "connected to TV adb, key ${keyFingerprint(this)}")
+                    // what is open right now, in case the app starts after the film app did
+                    dadb.shell("logcat -b all -v time,uid -d -e 'currentInputId|onActivityStateChanged'").output.lines()
+                        .forEach { synchronized(detector) { detector.onLine(it) } }
+                    updateTiming()
                     // -T 1: only new lines, so old log entries never trigger a fix; uid shows who wrote each line
                     dadb.open("shell:logcat -b all -v time,uid -T 1 -e '${Detector.LOG_FILTER}'").use { stream ->
                         while (true) {
@@ -87,6 +92,7 @@ class WatcherService : Service() {
                                 Log.i(TAG, "HDMI input ${if (spdifSwitch) "active" else "released"}: switching spdif to $mode")
                                 setSpdifMode(this, mode)
                             }
+                            updateTiming()
                         }
                     }
                 }
@@ -98,6 +104,42 @@ class WatcherService : Service() {
             waitingForAllow = false
             if (watching) Thread.sleep(5000)
         }
+    }
+
+    private var lastTiming: Pair<Source, Int>? = null
+
+    /** Sets the person's sound timing for the app or HDMI input that is playing. Called after each log line and every second. */
+    private fun updateTiming() {
+        val wanted = wantedTiming()
+        synchronized(spdifThread) {
+            if (connection == null || wanted == lastTiming) return
+            lastTiming = wanted
+        }
+        val (source, ms) = wanted ?: return
+        spdifThread.execute {
+            try {
+                Dadb.create("127.0.0.1", 5555, keyPair(), 2000, 15_000).use {
+                    val stored = { it.shell("settings get system $TIMING_SETTING${source.input}").output.trim() }
+                    if (stored() != "$ms") {
+                        ensureDex(this, it, "spdifdelay.dex")
+                        // shortcut: checked just before setting; the sound could still move during the ~0.2 s this takes
+                        if (wantedTiming() != wanted) return@execute
+                        val out = it.shell("$SPDIF_DELAY_CMD $ms").output.trim().replace('\n', ' ')
+                        Log.i(TAG, "sound timing for ${source.key}: $out")
+                    }
+                    refused = if (stored() == "$ms") refused - source.key else refused + (source.key to ms)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "sound timing failed: $e")
+                synchronized(spdifThread) { lastTiming = null } // try again on the next tick
+            }
+        }
+    }
+
+    private fun wantedTiming(): Pair<Source, Int>? {
+        val source = synchronized(detector) { detector.source } ?: return null
+        lastSource = source.key
+        return SoundTiming.wanted(source, MainActivity.savedTimings(this))?.let { source to it }
     }
 
     @Volatile private var lastSyncOnlyMs = 0L
@@ -124,7 +166,7 @@ class WatcherService : Service() {
                 Dadb.create("127.0.0.1", 5555, keyPair(), 2000, 30_000).use {
                     it.shell(cmd)
                     Thread.sleep(2000) // let PQ pipeline settle after input switch
-                    ensureMemcDex(ctx, it)
+                    ensureDex(ctx, it, MEMC_DEX)
                     val memcOut = it.shell(MEMC_TOGGLE_CMD).output.trim()
                     Log.i(TAG, "MEMC toggle: $memcOut")
                 }
@@ -147,13 +189,24 @@ class WatcherService : Service() {
     companion object {
         const val TAG = "FixAudio"
         const val ALLOWED_FILE = "adb-allowed"
-        const val MEMC_TOGGLE_CMD = "CLASSPATH=/data/local/tmp/memc.dex:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle toggle"
+        // new name whenever the tool changes: ensureDex only copies a file the TV doesn't have yet
+        private const val MEMC_DEX = "memc2.dex"
+        const val MEMC_TOGGLE_CMD = "CLASSPATH=/data/local/tmp/$MEMC_DEX:/system_ext/framework/com.tcl.tv.display.jar app_process / MemcToggle toggle"
         const val SPDIF_MODE_CMD = "CLASSPATH=/data/local/tmp/spdifmode.dex:/apex/com.tcl.tcore/javalib/tcl-framework.jar app_process / SpdifModeToggle"
+        const val SPDIF_DELAY_CMD = "CLASSPATH=/data/local/tmp/spdifdelay.dex:/apex/com.tcl.tcore/javalib/tcl-framework.jar app_process / SpdifDelay"
+        const val TIMING_SETTING = "tcl_sys_audio_spdif_delay_" // + sound input; the TV keeps one value each
         const val SPDIF_PASSTHROUGH = 4
         const val SPDIF_AUTO = 3
         @Volatile var waitingForAllow = false
         @Volatile private var watching = false
         @Volatile private var connection: Dadb? = null
+        val automaticMode get() = connection != null
+        /** Key of the app or HDMI input that played last. */
+        @Volatile var lastSource: String? = null
+            private set
+        /** Timings this TV didn't take, by key. */
+        @Volatile var refused = emptyMap<String, Int>()
+            private set
 
         fun keyPairFor(c: android.content.Context): AdbKeyPair {
             val priv = File(c.filesDir, "adbkey")
@@ -162,31 +215,34 @@ class WatcherService : Service() {
             return AdbKeyPair.read(priv, pub)
         }
 
-        fun ensureMemcDex(c: android.content.Context, dadb: Dadb) {
-            val check = dadb.shell("[ -f /data/local/tmp/memc.dex ] && echo y").output.trim()
+        fun ensureDex(c: android.content.Context, dadb: Dadb, name: String) {
+            val check = dadb.shell("[ -f /data/local/tmp/$name ] && echo y").output.trim()
             if (check == "y") return
-            val tmp = File(c.cacheDir, "memc.dex")
-            c.assets.open("memc.dex").use { src -> tmp.outputStream().use { src.copyTo(it) } }
-            dadb.push(tmp, "/data/local/tmp/memc.dex", 420, tmp.lastModified())
+            val tmp = File(c.cacheDir, name)
+            c.assets.open(name).use { src -> tmp.outputStream().use { src.copyTo(it) } }
+            dadb.push(tmp, "/data/local/tmp/$name", 420, tmp.lastModified())
             tmp.delete()
-            Log.i(TAG, "pushed memc.dex to TV")
+            Log.i(TAG, "pushed $name to TV")
         }
 
-        fun ensureSpdifDex(c: android.content.Context, dadb: Dadb) {
-            val check = dadb.shell("[ -f /data/local/tmp/spdifmode.dex ] && echo y").output.trim()
-            if (check == "y") return
-            val tmp = File(c.cacheDir, "spdifmode.dex")
-            c.assets.open("spdifmode.dex").use { src -> tmp.outputStream().use { src.copyTo(it) } }
-            dadb.push(tmp, "/data/local/tmp/spdifmode.dex", 420, tmp.lastModified())
-            tmp.delete()
-            Log.i(TAG, "pushed spdifmode.dex to TV")
+        private const val AUTO_SETTLE_MS = 500L
+        private val spdifThread = Executors.newSingleThreadExecutor() // one thread, so modes land in the order requested
+        @Volatile private var wantedSpdif = 0
+
+        /** HDMI → HDMI asks for Auto, then Passthrough ~10 ms later. Auto waits and is dropped if replaced: even a short Auto makes the TV redo its eARC output. */
+        fun requestSpdifMode(mode: Int, apply: (Int) -> Unit) {
+            wantedSpdif = mode
+            spdifThread.execute {
+                if (mode == SPDIF_AUTO) Thread.sleep(AUTO_SETTLE_MS)
+                if (wantedSpdif == mode) apply(mode)
+            }
         }
 
         fun setSpdifMode(c: android.content.Context, mode: Int) {
-            thread(name = "spdif-mode") {
+            requestSpdifMode(mode) {
                 try {
                     Dadb.create("127.0.0.1", 5555, keyPairFor(c), 2000, 15_000).use {
-                        ensureSpdifDex(c, it)
+                        ensureDex(c, it, "spdifmode.dex")
                         val out = it.shell("$SPDIF_MODE_CMD set $mode").output.trim()
                         Log.i(TAG, "spdif mode: $out")
                     }
@@ -202,7 +258,7 @@ class WatcherService : Service() {
                 try {
                     if (settleDelayMs > 0) Thread.sleep(settleDelayMs)
                     Dadb.create("127.0.0.1", 5555, keyPairFor(c), 2000, 30_000).use {
-                        ensureMemcDex(c, it)
+                        ensureDex(c, it, MEMC_DEX)
                         val memcOut = it.shell(MEMC_TOGGLE_CMD).output.trim()
                         Log.i(TAG, "MEMC toggle: $memcOut")
                     }

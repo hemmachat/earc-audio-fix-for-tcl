@@ -31,6 +31,9 @@ android {
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
+    // the TV-side tools are tested too, against stand-ins for TCL's classes
+    sourceSets["test"].java.srcDir("../tools")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -1,0 +1,7 @@
+App	Overlay	Input	Order	Writer	Saved
+YouTube	None	Apps	AppFirst	System	PrimeOnly
+Netflix	QuickPanel	Apps	AppFirst	System	Nothing
+Netflix	None	Apps	AppFirst	System	HdmiOnly
+Prime	QuickPanel	Apps	AppFirst	System	PrimeAndHdmi
+LiveTv	None	Hdmi	AppFirst	System	PrimeAndHdmi
+Prime	None	Hdmi	AppFirst	System	PrimeAndHdmi

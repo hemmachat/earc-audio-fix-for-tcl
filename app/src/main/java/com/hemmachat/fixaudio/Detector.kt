@@ -32,6 +32,20 @@ class Detector(
         private set
     fun consumeHdmiInputChanged(): Boolean { val v = hdmiInputChanged; hdmiInputChanged = false; return v }
 
+    private var audioInput: Int? = null
+    private var openApp: String? = null
+
+    /**
+     * What is playing, or null when unsure. The TV stores a sound timing for the input in use, and the app on screen
+     * changes before the sound moves, so this is null in between: a timing set then would land on the wrong input.
+     */
+    val source: Source? get() {
+        val input = audioInput ?: return null
+        val app = openApp
+        return if (input == SoundTiming.APPS_INPUT) app?.let { Source(input, it) }
+        else if (app == null) Source(input, SoundTiming.inputKey(input)) else null
+    }
+
     /** Returns true once after a bitstream format change resolved without needing an audio fix (MEMC toggle needed). */
     fun consumeSyncFix(): Boolean { val v = _syncFixNeeded; _syncFixNeeded = false; return v }
 
@@ -56,6 +70,12 @@ class Detector(
         SESSION.find(line)?.let {
             lastInput = it.groupValues[1]
             if (!onHdmiInput) { onHdmiInput = true; hdmiInputChanged = true }
+        }
+        AUDIO_INPUT.find(line)?.let { audioInput = it.groupValues[1].toIntOrNull() }
+        OPEN_APP.find(line)?.let {
+            val app = it.groupValues[1]
+            // the TV's input screen opens just before the sound moves to HDMI; panels and Home leave the film app's timing alone
+            if (app == TV_SCREEN) openApp = null else if (app !in NOT_FILM_APPS) openApp = app
         }
         RELEASE_SESSION.find(line)?.let {
             if (onHdmiInput) { onHdmiInput = false; hdmiInputChanged = true }
@@ -93,6 +113,12 @@ class Detector(
         private val SESSION = Regex("""createSessionInternalLocked\(inputId=($INPUT_ID)[,)]""")
         private val RELEASE_SESSION = Regex("""releaseSession\(sessionToken=""")
 
+        // the sound input after a switch has finished (3), or when the soundbar turns on
+        private val AUDIO_INPUT = Regex("""input_spdif_delay (?:eventType=3,|STATE_ON) currentInputId ?= ?(\d+)""")
+        private val OPEN_APP = Regex("""wm_set_resumed_activity.*: \[\d+,([\w.]+)/""")
+        const val TV_SCREEN = "com.tcl.tv"
+        val NOT_FILM_APPS = setOf("com.android.tv.settings", "com.google.android.apps.tv.launcherx", "com.hemmachat.fixaudio")
+
         private val WRITER = Regex("""^\S+ \S+ \w/[^(]*\(\s*([\w-]+):\s*\d+\)""")
         private val APP_USER = Regex("""u\d+_[ai]\d+|shell""")
 
@@ -105,7 +131,7 @@ class Detector(
         }
 
         /** logcat filter matching every line the detector reads. */
-        const val LOG_FILTER = "TxOutputSetSequence|preCheck: Config update|createSessionInternalLocked|releaseSession"
+        const val LOG_FILTER = "TxOutputSetSequence|preCheck: Config update|createSessionInternalLocked|releaseSession|currentInputId|onActivityStateChanged"
 
         // shortcut: ms of day, so a format change right at midnight is missed; fine for a TV
         fun timeOf(line: String): Long? = TIME.find(line)?.destructured?.let { (h, m, s, ms) ->
